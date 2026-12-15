@@ -278,7 +278,6 @@ async def run_connection(connection, *, chrome=False, headless=False, emit=None,
     ) as brain, speech_services() as (stt, tts):
         vad = VADProcessor(
             vad_analyzer=SileroVADAnalyzer(params=VADParams(start_secs=0.096, stop_secs=VAD_STOP_SECONDS)),
-            audio_idle_timeout=0.25,
         )
         turn = VoiceTurn(brain, emit)
         brain.narrate = turn.speak
