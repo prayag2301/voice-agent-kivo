@@ -1,0 +1,5 @@
+turns: ["Create a lead with first name Dana and last name Mercer{tag}. Set status to Assigned. Leave the other optional fields blank and review.", "Actually change the status to In Process.", "Yes."]
+expect: {"last_name":"Mercer{tag}","status":"In Process"}
+saved: true
+review_after: [1,2]
+reply_contains: {"1":"Status: Assigned","2":"Status: In Process"}

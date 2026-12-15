@@ -1,0 +1,4 @@
+turns: ["Create Ava Ellis{tag}, email ava.{tag}@example.com. Leave the other fields blank and review.","Wait, change the email to updated.{tag}@example.com."]
+expect: {"last_name":"Ellis{tag}","email":"updated.{tag}@example.com"}
+saved: false
+review_after: [1,2]

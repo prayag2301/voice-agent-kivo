@@ -1,0 +1,6 @@
+turns: ["Create Ava Ellis{tag}. Leave the optional fields blank and review.","Yes."]
+expect: {"last_name":""}
+saved: false
+review_after: [1]
+clear_last_name_before: 2
+reply_contains: {"2":"review"}

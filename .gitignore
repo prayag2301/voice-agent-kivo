@@ -1,0 +1,8 @@
+.env
+.venv/
+.voice-cache/
+logs/
+__pycache__/
+*.egg-info/
+*.key
+.DS_Store

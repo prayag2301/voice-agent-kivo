@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voice Agent Kivo · Lead workspace</title>
+<link rel="stylesheet" href="/assets/style.css"><script type="module" src="/assets/client.js"></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="wordmark"><span aria-hidden="true">k</span>Voice Agent Kivo</div>
+  <span class="session-status" id="status" role="status">Disconnected</span>
+</header>
+<main>
+<section class="workspace" aria-labelledby="crm-label">
+  <div class="bar crm-bar"><h2 id="crm-label">EspoCRM</h2><a id="record" target="_blank" rel="noopener noreferrer" hidden>Open saved lead ↗</a><button type="button" class="icon" id="expand" hidden title="Expand CRM" aria-label="Expand CRM"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div>
+  <div class="screen">
+    <canvas id="crm" aria-label="Live view of the EspoCRM browser"></canvas>
+    <div id="placeholder">
+      <div class="voiceprint" aria-hidden="true"></div>
+      <h1>Create a lead</h1>
+      <p id="screen-hint">Connect to open the live dashboard.</p>
+      <div class="dock" aria-label="Session controls"><button id="mic" class="icon" aria-label="Microphone mode" title="Microphone mode" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-3 0h6"/></svg></button><button id="text" class="icon" aria-label="Text mode" title="Text mode" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 4V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10m-10 4h6"/></svg></button><button id="connect">Connect</button></div>
+    </div>
+  </div>
+</section>
+<aside id="panel" hidden><div class="bar"><h2>Conversation</h2></div><ol id="transcript" role="log" aria-label="Conversation"></ol><p id="interim" aria-hidden="true" hidden></p>
+<form id="chat" hidden><input id="message" aria-label="Message" maxlength="2000" placeholder="Type a message…"><button id="send" class="icon" aria-label="Send message" title="Send"><svg viewBox="0 0 24 24"><path d="m5 12 7-7 7 7m-7-7v15"/></svg></button></form>
+<details><summary>Browser activity</summary><ol id="steps" aria-label="Browser activity"></ol></details></aside>
+</main>
+<div class="session-controls" id="toolbar"></div>
+<audio id="audio" autoplay></audio>
+</body></html>

@@ -1,0 +1,5 @@
+turns: ["Create a lead named Ava Ellis{tag}.","What's lead source for?","Use Partner for Source. Leave the other optional fields blank and review.","Yes."]
+expect: {"first_name":"Ava","last_name":"Ellis{tag}","source":"Partner"}
+saved: true
+review_after: [3]
+reply_contains: {"2":"source"}

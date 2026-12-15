@@ -1,0 +1,14 @@
+[project]
+name = "voice-agent-kivo"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["playwright", "anthropic", "python-dotenv", "PyYAML"]
+
+[project.optional-dependencies]
+voice = ["certifi", "truststore", "pipecat-ai[deepgram,runner,webrtc,silero,moonshine,piper]==1.17.0"]
+
+[tool.setuptools.packages.find]
+include = ["agent*", "app*", "browser*", "voice*"]
+
+[tool.setuptools.package-data]
+browser = ["overlay.js"]

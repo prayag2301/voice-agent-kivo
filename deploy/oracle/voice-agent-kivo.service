@@ -1,0 +1,15 @@
+[Unit]
+Description=Voice Agent Kivo (EspoCRM lead intake)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/voice-agent-kivo
+ExecStart=/home/ubuntu/voice-agent-kivo/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+UMask=0077
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

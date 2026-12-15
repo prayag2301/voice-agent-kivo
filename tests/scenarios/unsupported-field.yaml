@@ -1,0 +1,3 @@
+turns: ["Create a lead for Ava Ellis{tag}. Her job title is CTO and she is based in Berlin."]
+expect: {"first_name":"Ava","last_name":"Ellis{tag}"}
+saved: false

@@ -1,0 +1,4 @@
+turns: ["Create a new lead with first name Ava.","Discard this draft."]
+expect: {}
+saved: false
+step: "idle"

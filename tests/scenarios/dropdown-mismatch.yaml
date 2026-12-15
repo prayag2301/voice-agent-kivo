@@ -1,0 +1,4 @@
+turns: ["Create a lead named Ava Ellis{tag}. Source is a trade show. Can I review it?"]
+expect: {"last_name":"Ellis{tag}","source":""}
+saved: false
+reply_contains: {"1":"Web Site"}

@@ -1,0 +1,6 @@
+existing: {"first_name":"Nora","last_name":"Twin{tag}"}
+turns: ["Create a lead named Nora Twin{tag}. Leave the optional fields blank and review.","Yes.","Yes, create it anyway."]
+expect: {"first_name":"Nora","last_name":"Twin{tag}"}
+saved: true
+review_after: [1,2]
+reply_contains: {"2":"might already exist"}

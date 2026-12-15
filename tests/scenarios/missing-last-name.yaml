@@ -1,0 +1,4 @@
+turns: ["Create a lead with first name Ava. Leave the optional fields blank and review."]
+expect: {"first_name":"Ava","last_name":""}
+saved: false
+reply_contains: {"1":"last name"}

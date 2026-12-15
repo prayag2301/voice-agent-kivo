@@ -1,0 +1,4 @@
+turns: ["Create a lead for Ava Ellis{tag}, phone 202-555-0149, source website. Leave the rest blank and review.","Yeah, save it."]
+expect: {"last_name":"Ellis{tag}","phone":"202-555-0149","source":"Web Site"}
+saved: true
+review_after: [1]

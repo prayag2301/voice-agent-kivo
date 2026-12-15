@@ -1,0 +1,3 @@
+turns: ["Help me create a lead.","First name Ava.","Last name Ellis{tag}.","Company Paper Kite.","Email ava.{tag}@example.com.","Phone +12025550146.","Source Partner.","Yes."]
+expect: {"first_name":"Ava","last_name":"Ellis{tag}","company":"Paper Kite","email":"ava.{tag}@example.com","phone":"+12025550146","source":"Partner"}
+saved: true

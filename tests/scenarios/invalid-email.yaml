@@ -1,0 +1,4 @@
+turns: ["Create a lead for Ava Ellis{tag} with email ava at paper kite. Leave the other fields blank and review."]
+expect: {"email":""}
+saved: false
+reply_contains: {"1":"email"}
