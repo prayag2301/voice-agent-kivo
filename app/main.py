@@ -41,6 +41,15 @@ app = FastAPI(lifespan=lifespan)
 app.mount("/assets", StaticFiles(directory=WEB), name="assets")
 
 
+@app.middleware("http")
+async def revalidate_assets(request, call_next):
+    # A cached client.js outlived a deploy and ignored ?stt=flux; revalidate via ETag on every load.
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/assets/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @app.get("/")
 def index():
     return FileResponse(WEB / "index.html")
