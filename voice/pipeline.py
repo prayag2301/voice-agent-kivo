@@ -45,7 +45,8 @@ from agent.cli import ROOT, open_agent
 
 from .interrupts import Playback
 
-VAD_STOP_SECONDS = 0.16
+# Pauses shorter than this stay inside one turn. Barge-in uses speech start, so this adds no interrupt delay.
+VAD_STOP_SECONDS = 0.5
 # ponytail: fixed grace for a lost finalize reply; tune if the STT provider is slower than this.
 STT_GRACE_SECONDS = 3.0
 MODEL_LOAD = asyncio.Lock()
