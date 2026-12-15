@@ -189,8 +189,8 @@ class VoiceTurn(FrameProcessor):
                 self.active = False
                 self.last_activity = time()
 
-    def finish_utterance(self):
-        if self.user_speaking or self.speech_end is None:
+    def finish_utterance(self, force=False):
+        if self.user_speaking or (self.speech_end is None and not force):
             return
         text = " ".join(self.transcript_parts)
         self.transcript_parts.clear()
@@ -202,9 +202,14 @@ class VoiceTurn(FrameProcessor):
         self.speech_end = None
 
     def flush_stale(self, now):
-        """Accept the words heard so far if the recognizer never confirms a segment."""
-        if self.open_segments and not self.user_speaking and now - self.last_stt >= STT_GRACE_SECONDS:
-            self.finish_utterance()
+        """Accept words the recognizer never confirmed, or that arrived after the turn closed.
+
+        Over a TCP relay, audio can stall and then arrive in a burst: VAD ends the turn early and
+        the tail is transcribed with no open segment. Without this it would wait for the next utterance.
+        """
+        if ((self.open_segments or self.transcript_parts) and not self.user_speaking
+                and now - self.last_stt >= STT_GRACE_SECONDS):
+            self.finish_utterance(force=True)
 
     async def process_frame(self, frame: Frame, direction: FrameDirection):
         await super().process_frame(frame, direction)

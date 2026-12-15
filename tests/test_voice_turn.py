@@ -64,6 +64,17 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
         self.turn.flush_stale(time.time() + STT_GRACE_SECONDS)
         self.assertEqual(self.accepted(), ["Company Paper Kite."])
 
+    async def test_tail_arriving_after_the_turn_closed_is_not_stranded(self):
+        await self.feed(VADUserStartedSpeakingFrame(), VADUserStoppedSpeakingFrame(stop_secs=0.5),
+                        final("Leave the other fields blank", finalized=True, from_finalize=True))
+        self.assertEqual(self.accepted(), ["Leave the other fields blank"])
+        await self.feed(final("and review it."))  # transcribed after a relay stall, no VAD segment
+        self.turn.flush_stale(time.time() + STT_GRACE_SECONDS)
+        self.assertEqual(self.accepted(), ["and review it."])
+        await self.feed(VADUserStartedSpeakingFrame(), VADUserStoppedSpeakingFrame(stop_secs=0.5),
+                        final("Yes.", finalized=True, from_finalize=True))
+        self.assertEqual(self.accepted(), ["Yes."])
+
 
 if __name__ == "__main__":
     unittest.main()
