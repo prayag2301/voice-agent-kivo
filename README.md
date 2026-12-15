@@ -140,6 +140,6 @@ Mobile networks often block direct WebRTC media. Set `VOICE_TURN_TLS_URL` and `V
 
 - One lead per session. After a save, reconnect to create another.
 - Playback is acknowledged per sentence. A sentence cut off halfway is left out of the history, even if part of it was heard.
-- Turns that need Claude can take longer than the ~1.5 s target. Turns handled without Claude, such as opening the form or saving on a yes, start speaking in about 0.3 to 1 s.
-- If recognition never confirms a segment, the agent waits 3 seconds of quiet before acting on the words it has (`STT_GRACE_SECONDS`).
+- Turns that need Claude can take longer than the ~1.5 s target. On the hosted demo, turns handled without Claude, such as opening the form or saving on a yes, start speaking about 1.1 to 1.3 s after the user stops. That includes the 0.5 s pause used to detect the end of speech.
+- Over the TCP relay, Deepgram sometimes returns a sentence's last few words after it has confirmed the rest. Those words become their own turn after 3 seconds (`STT_GRACE_SECONDS`), so nothing is lost, but the agent may re-ask or review again.
 - English only. One email and one phone number per lead.
