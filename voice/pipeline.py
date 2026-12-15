@@ -33,6 +33,7 @@ from pipecat.pipeline.worker import PipelineParams, PipelineWorker, ProcessorUnu
 from pipecat.processors.audio.vad_processor import VADProcessor
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.runner.types import SmallWebRTCRunnerArguments
+from pipecat.services.deepgram.flux.stt import DeepgramFluxSTTService
 from pipecat.services.deepgram.stt import DeepgramSTTService
 from pipecat.services.deepgram.tts import DeepgramHttpTTSService
 from pipecat.services.moonshine.stt import MoonshineSTTService
@@ -50,10 +51,14 @@ VAD_STOP_SECONDS = 0.5
 # ponytail: fixed grace for a lost finalize reply; tune if the STT provider is slower than this.
 STT_GRACE_SECONDS = 3.0
 MODEL_LOAD = asyncio.Lock()
+# Words recognition should expect: the lead form's own vocabulary and dropdown choices.
+KEYTERMS = ["lead", "Account Name", "Existing Customer", "Public Relations", "Web Site",
+            "Campaign", "Partner", "In Process", "Recycled", "Assigned"]
+STT_MODELS = {"nova-3", "flux"}
 
 
 @asynccontextmanager
-async def speech_services():
+async def speech_services(stt_model=None):
     key = os.getenv("DEEPGRAM_API_KEY", "").strip()
     provider = os.getenv("VOICE_SPEECH_PROVIDER", "").strip().lower() or ("deepgram" if key else "local")
     if provider == "deepgram":
@@ -64,20 +69,32 @@ async def speech_services():
             connector=aiohttp.TCPConnector(ssl=tls),
             timeout=aiohttp.ClientTimeout(total=25),
         ) as http:
-            stt = DeepgramSTTService(
-                api_key=key,
-                settings=DeepgramSTTService.Settings(
-                    model=os.getenv("DEEPGRAM_STT_MODEL", "nova-3"),
-                    endpointing=False, interim_results=True, smart_format=True,
-                ),
-            )
+            model = stt_model or os.getenv("DEEPGRAM_STT_MODEL", "nova-3")
+            if model.startswith("flux"):
+                # Flux decides when the user has finished from words and tone, not silence alone.
+                stt = DeepgramFluxSTTService(
+                    api_key=key,
+                    settings=DeepgramFluxSTTService.Settings(
+                        model="flux-general-en", keyterm=KEYTERMS,
+                        eot_threshold=float(os.getenv("FLUX_EOT_THRESHOLD", "0.6")),
+                        eot_timeout_ms=int(os.getenv("FLUX_EOT_TIMEOUT_MS", "3000")),
+                    ),
+                )
+            else:
+                stt = DeepgramSTTService(
+                    api_key=key,
+                    settings=DeepgramSTTService.Settings(
+                        model=model, keyterm=KEYTERMS,
+                        endpointing=False, interim_results=True, smart_format=True,
+                    ),
+                )
             tts = DeepgramHttpTTSService(
                 api_key=key, aiohttp_session=http,
                 settings=DeepgramHttpTTSService.Settings(
                     voice=os.getenv("DEEPGRAM_TTS_VOICE", "aura-2-thalia-en"),
                 ),
             )
-            logger.info("Using Deepgram for speech recognition and synthesis")
+            logger.info("Using Deepgram {} recognition and Aura synthesis", model)
             yield stt, tts
         return
     if provider != "local":
@@ -114,8 +131,11 @@ def spoken_reply(reply: str) -> str:
 class VoiceTurn(FrameProcessor):
     """Turn a completed utterance into one call to the shared agent."""
 
-    def __init__(self, brain, emit=None):
+    def __init__(self, brain, emit=None, *, stt_turns=False):
         super().__init__()
+        # True when the recognizer itself decides where a turn ends (Flux).
+        self.stt_turns = stt_turns
+        self.step_spoken = False
         self.brain = brain
         self.emit = emit or (lambda _: None)
         self.playback = Playback(brain, self.emit) if emit else None
@@ -142,6 +162,17 @@ class VoiceTurn(FrameProcessor):
             await self.playback.speak(self.push_frame, text, review=review)
         else:
             await self.push_frame(TTSSpeakFrame(text))
+
+    async def narrate(self, text: str) -> None:
+        """Speak one short step per turn; the activity panel shows the rest."""
+        if not self.step_spoken:
+            self.step_spoken = True
+            await self.speak(text)
+
+    def new_reply(self):
+        self.step_spoken = False
+        if self.playback:
+            self.playback.reply += 1
 
     async def interrupt_output(self):
         if not (self.active or self.bot_speaking or (self.playback and self.playback.pending)):
@@ -170,15 +201,19 @@ class VoiceTurn(FrameProcessor):
                 text, end = await asyncio.wait_for(self.inbox.get(), timeout=1)
             except TimeoutError:
                 self.flush_stale(time())
+                if not self.inbox.empty():
+                    continue  # words just arrived; answer them instead of prompting
                 if (not self.prompted and not self.user_speaking and not self.bot_speaking
                     and not self.open_segments and not self.transcript_parts
                     and not (self.playback and self.playback.pending)
                     and self.brain.state.step not in {"done", "failed"} and time() - self.last_activity >= 10):
                     self.prompted = True
+                    self.new_reply()
                     await self.speak(await self.brain.turn(""))
                 continue
             self.first_audio_since = end
             self.active = True
+            self.new_reply()
             try:
                 reply = await self.brain.turn(text)
                 if reply and not self.brain.interrupted:
@@ -190,7 +225,7 @@ class VoiceTurn(FrameProcessor):
                 self.last_activity = time()
 
     def finish_utterance(self, force=False):
-        if self.user_speaking or (self.speech_end is None and not force):
+        if (self.user_speaking and not self.stt_turns) or (self.speech_end is None and not force):
             return
         text = " ".join(self.transcript_parts)
         self.transcript_parts.clear()
@@ -227,7 +262,8 @@ class VoiceTurn(FrameProcessor):
                 self.user_speaking = False
                 self.speech_end = frame.timestamp - frame.stop_secs
                 self.last_activity = self.last_stt = time()
-                self.open_segments += 1
+                if not self.stt_turns:
+                    self.open_segments += 1
             elif isinstance(frame, InterimTranscriptionFrame):
                 self.last_stt = time()
                 text = " ".join((*self.transcript_parts, frame.text.strip()))
@@ -237,6 +273,10 @@ class VoiceTurn(FrameProcessor):
                 self.last_stt = time()
                 if isinstance(frame, TranscriptionFrame) and frame.text.strip():
                     self.transcript_parts.append(frame.text.strip())
+                if self.stt_turns:
+                    if isinstance(frame, TranscriptionFrame) and frame.finalized:
+                        self.finish_utterance(force=True)
+                    return
                 if (isinstance(frame, TranscriptionFinalizedFrame) or frame.finalized
                         or getattr(getattr(frame, "result", None), "from_finalize", False)):
                     self.open_segments = max(0, self.open_segments - 1)
@@ -268,19 +308,19 @@ class VoiceTiming(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
-async def run_connection(connection, *, chrome=False, headless=False, emit=None, live=None):
+async def run_connection(connection, *, chrome=False, headless=False, emit=None, live=None, stt_model=None):
     transport = SmallWebRTCTransport(
         webrtc_connection=connection,
         params=TransportParams(audio_in_enabled=True, audio_out_enabled=True),
     )
     async with open_agent(
         chrome=chrome, headless=headless, voice=True
-    ) as brain, speech_services() as (stt, tts):
+    ) as brain, speech_services(stt_model) as (stt, tts):
         vad = VADProcessor(
             vad_analyzer=SileroVADAnalyzer(params=VADParams(start_secs=0.096, stop_secs=VAD_STOP_SECONDS)),
         )
-        turn = VoiceTurn(brain, emit)
-        brain.narrate = turn.speak
+        turn = VoiceTurn(brain, emit, stt_turns=isinstance(stt, DeepgramFluxSTTService))
+        brain.narrate = turn.narrate
         worker = PipelineWorker(
             Pipeline([transport.input(), vad, stt, turn, tts, VoiceTiming(turn), transport.output()]),
             params=PipelineParams(audio_in_sample_rate=16000, audio_out_sample_rate=24000),

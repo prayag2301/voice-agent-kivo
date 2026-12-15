@@ -26,7 +26,7 @@ YES = re.compile(rf"(?:please\s+)?{AFFIRM}(?:[\s,.!]+(?:{AFFIRM}|please))*[.!]?"
 SILENCE_PROMPTS = {
     "idle": "Tell me the lead details when you're ready.",
     "collecting": "I'm still here. Tell me the next detail, or say review when you're done.",
-    "confirming": "Should I save this lead? Say yes, or tell me what to change.",
+    # No prompt while confirming: the review itself just asked the question.
 }
 START_LEAD = re.compile(r"^(?:please\s+)?(?:help me\s+)?(?:create|add)\s+(?:a\s+)?(?:new\s+)?lead\b", re.I)
 LABELS = {
@@ -247,7 +247,7 @@ class Brain:
             review = state.review
             state.review = None
             state.step = "collecting"
-            await self._narrate("I'll save the lead and verify the record.")
+            await self._narrate("Saving and checking the record.")
             result = await actions.save(self.page, review, allow_duplicate=bool(state.duplicate))
             if result.ok:
                 state.step, state.record_url = "done", result.record_url
@@ -266,7 +266,7 @@ class Brain:
         if name == "open_new_lead":
             if state.step in {"collecting", "confirming"} and actions.CREATE_ROUTE.search(self.page.url):
                 return actions.ActionResult(True, "The new lead form is already open.")
-            await self._narrate("I'll open the new lead form.")
+            await self._narrate("Opening a new lead form.")
             result = await actions.open_new_lead(self.page)
             if result.ok:
                 state.step = "collecting"
@@ -280,7 +280,7 @@ class Brain:
                 return error("Choose a supported lead field and provide a text value.")
             state.review = None
             state.step = "collecting"
-            await self._narrate(f"I'll update the {LABELS[key].lower()}.")
+            await self._narrate("Filling that in.")
             result = await actions.set_field(self.page, key, value)
             if result.ok:
                 state.fields[key] = FieldValue(result.values[key], True)
@@ -303,7 +303,7 @@ class Brain:
                 state.duplicate = None
             return actions.ActionResult(True, "Read the current form.", values)
         if name == "cancel":
-            await self._narrate("I'll discard the draft.")
+            await self._narrate("Discarding the draft.")
             result = await actions.cancel(self.page)
             if result.ok:
                 self.state = TaskState()

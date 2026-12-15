@@ -21,7 +21,7 @@ from pipecat.transports.smallwebrtc.request_handler import SmallWebRTCRequest, S
 
 from agent.cli import ROOT, open_agent
 from browser.screencast import Screencast
-from voice.pipeline import run_connection
+from voice.pipeline import STT_MODELS, run_connection
 
 load_dotenv(ROOT / ".env")
 os.environ.setdefault("SSL_CERT_FILE", certifi.where())
@@ -82,6 +82,7 @@ class LiveSession:
         self.text_inbox = None
         self.text_busy = False
         self.closing = False
+        self.stt_model = None
 
     def emit(self, event):
         self.events.put_nowait(event)
@@ -125,7 +126,7 @@ class LiveSession:
         try:
             await run_connection(
                 connection, chrome=os.getenv("VOICE_CHROME") == "1", headless=True,
-                emit=self.emit, live=self,
+                emit=self.emit, live=self, stt_model=self.stt_model,
             )
         except Exception:
             logger.exception("Voice session failed")
@@ -201,6 +202,9 @@ class LiveSession:
                 elif self.voice_turn is not None:
                     await self.voice_turn.submit_text(text)
             elif kind == "offer" and self.task is None:
+                # Optional per-session recognizer choice, e.g. /?stt=flux, to compare models by ear.
+                if message.get("stt") in STT_MODELS:
+                    self.stt_model = message["stt"]
                 sdp = message.get("sdp")
                 if not isinstance(sdp, str) or not sdp.startswith("v=0"):
                     await self.ws.close(code=1003)

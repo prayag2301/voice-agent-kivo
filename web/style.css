@@ -52,7 +52,7 @@ ol { list-style: none; margin: 0; padding: 0; overflow: auto; }
 li { overflow-wrap: anywhere; font-size: 14px; white-space: pre-wrap; }
 #transcript li { margin: 15px 0; }
 li strong { display: block; font-size: 11px; color: #437267; margin-bottom: 3px; }
-li[data-pending], #interim { color: #667772; }
+li[data-pending], span[data-pending], #interim { color: #667772; }
 li[data-error] { color: #923424; }
 #interim, details { padding: 8px 14px; font-size: 13px; }
 details { border-top: 1px solid #e3e7e1; }

@@ -35,10 +35,11 @@ flowchart LR
     PW <--> CRM[("EspoCRM")]
 ```
 
-- **Speech.** Pipecat carries WebRTC audio. Silero detects speech locally, so barge-in doesn't wait for recognition. Deepgram streams recognition and synthesis. With no Deepgram key, it falls back to local Moonshine and Piper.
+- **Speech.** Pipecat carries WebRTC audio. Silero detects speech locally, so barge-in doesn't wait for recognition. Deepgram streams recognition and synthesis, and recognition is primed with the form's vocabulary (Source and Status choices, "Account Name"). With no Deepgram key, it falls back to local Moonshine and Piper.
+- **Turn-taking.** Two recognizers are available. Nova-3 (the default) ends a turn after 0.5 s of silence. Flux decides from the words and tone whether you've finished, so a pause mid-sentence doesn't cut you off. Choose with `DEEPGRAM_STT_MODEL=flux`, or per session by opening the page as `/?stt=flux` or `/?stt=nova-3`.
 - **Reasoning.** Claude picks from six browser tools: `open_new_lead`, `set_field`, `read_form`, `request_confirmation`, `save` and `cancel`. Voice and text share the same brain and the same draft.
 - **Acting.** Playwright drives Chromium in its own context per session. Every write is read back from the DOM before it counts. For dropdowns, the live options are read from the widget at runtime.
-- **Watching.** The Chrome DevTools screencast sends the latest JPEG frame over the session WebSocket, and the page draws it on a canvas.
+- **Watching.** The Chrome DevTools screencast sends the latest JPEG frame over the session WebSocket, and the page draws it on a canvas. Each agent reply is one bubble in the conversation; sentences fill in as they play, and any that were cut off by an interruption disappear. Only the first browser step of a turn is spoken ("Opening a new lead form."); the rest appear under Browser activity.
 
 ### Rules enforced in code, not just the prompt
 
@@ -71,7 +72,7 @@ Each row is a live scenario in `tests/scenarios/` that runs against Claude and t
 | Edit, delete or convert an existing lead | Declines, touches nothing |
 | Form changed in the browser before the yes | Save refused against the reviewed snapshot |
 | Cancel | Form closed, nothing saved |
-| 10 seconds of silence, in text or voice | One prompt that fits the current step, never repeated |
+| 10 seconds of silence, in text or voice | One prompt that fits the current step, never repeated. None right after a review, which already asked. |
 | Talking over the agent | Playback cut, unheard sentences dropped from history (unit test) |
 | A pause mid-sentence while recognition is slow | Waits for every part of the sentence before acting (unit test) |
 | Several kinds of yes ("Yeah, save it", "Yes, create it anyway") | Accepted only when the whole reply is a yes (unit test) |
@@ -99,6 +100,8 @@ pip install -e '.[voice]'
 playwright install chromium     # or use installed Chrome with --chrome / VOICE_CHROME=1
 cp .env.example .env            # add ANTHROPIC_API_KEY, and DEEPGRAM_API_KEY for hosted speech
 ```
+
+Open http://127.0.0.1:7861/?stt=flux to try the Flux recognizer.
 
 | Mode | Command |
 | --- | --- |
@@ -141,5 +144,6 @@ Mobile networks often block direct WebRTC media. Set `VOICE_TURN_TLS_URL` and `V
 - One lead per session. After a save, reconnect to create another.
 - Playback is acknowledged per sentence. A sentence cut off halfway is left out of the history, even if part of it was heard.
 - Turns that need Claude can take longer than the ~1.5 s target. On the hosted demo, turns handled without Claude, such as opening the form or saving on a yes, start speaking about 1.1 to 1.3 s after the user stops. That includes the 0.5 s pause used to detect the end of speech.
-- Over the TCP relay, Deepgram sometimes returns a sentence's last few words after it has confirmed the rest. Those words become their own turn after 3 seconds (`STT_GRACE_SECONDS`), so nothing is lost, but the agent may re-ask or review again.
+- With Nova-3 over the TCP relay, Deepgram sometimes returns a sentence's last few words after it has confirmed the rest. Those words become their own turn after 3 seconds (`STT_GRACE_SECONDS`), so nothing is lost, but the agent may review again. Flux doesn't split turns this way.
+- Flux waits longer before answering a finished sentence than the 0.5 s silence rule (about 1.3 to 1.7 s on synthetic test speech). `FLUX_EOT_THRESHOLD` (default 0.6) and `FLUX_EOT_TIMEOUT_MS` (default 3000) tune it.
 - English only. One email and one phone number per lead.

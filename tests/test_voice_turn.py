@@ -75,6 +75,25 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
                         final("Yes.", finalized=True, from_finalize=True))
         self.assertEqual(self.accepted(), ["Yes."])
 
+    async def test_flux_turn_ends_once_despite_pauses(self):
+        self.turn.stt_turns = True
+        await self.feed(VADUserStartedSpeakingFrame(), VADUserStoppedSpeakingFrame(stop_secs=0.5),
+                        VADUserStartedSpeakingFrame(), VADUserStoppedSpeakingFrame(stop_secs=0.5))
+        self.turn.flush_stale(time.time() + STT_GRACE_SECONDS)
+        self.assertEqual(self.accepted(), [])  # a pause is not the end of a Flux turn
+        await self.feed(final("Create a lead for Harriet Pennington. Leave the rest blank.", finalized=True))
+        self.assertEqual(self.accepted(), ["Create a lead for Harriet Pennington. Leave the rest blank."])
+
+    async def test_only_the_first_step_of_a_turn_is_spoken(self):
+        spoken = []
+        self.turn.speak = AsyncMock(side_effect=lambda text, **_: spoken.append(text))
+        self.turn.new_reply()
+        for step in ["Opening a new lead form.", "Filling that in.", "Filling that in."]:
+            await self.turn.narrate(step)
+        self.turn.new_reply()
+        await self.turn.narrate("Saving and checking the record.")
+        self.assertEqual(spoken, ["Opening a new lead form.", "Saving and checking the record."])
+
 
 if __name__ == "__main__":
     unittest.main()

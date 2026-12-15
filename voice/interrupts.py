@@ -12,6 +12,7 @@ class Playback:
         self.epoch = 0
         self.serial = 0
         self.pending = {}
+        self.reply = 0  # one id per agent turn, so the page shows one bubble per reply
 
     async def speak(self, push, text, *, review=False):
         segments = re.split(r"(?<=[.?!])\s+(?=[A-Z])", text)
@@ -21,7 +22,8 @@ class Playback:
             self.serial += 1
             cue = self.serial
             self.pending[cue] = (segment, review and index == len(segments) - 1)
-            self.emit({"type": "assistant_queued", "text": segment, "cue": cue, "epoch": self.epoch})
+            self.emit({"type": "assistant_queued", "text": segment, "cue": cue, "epoch": self.epoch,
+                       "reply": self.reply})
             await push(TTSSpeakFrame(segment))
             # Pipecat queues this message behind the segment's audio at the transport.
             await push(OutputTransportMessageFrame({"type": "playback-played", "cue": cue, "epoch": self.epoch}))

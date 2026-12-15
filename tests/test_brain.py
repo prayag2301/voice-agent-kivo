@@ -75,9 +75,11 @@ class GateTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_silence_prompts_once_and_fits_the_step(self):
         brain = confirming_brain()
-        self.assertIn("Should I save", await brain.turn(""))
+        self.assertEqual(await brain.turn(""), "")  # the review already asked; don't ask again
+        brain = Brain(None, SimpleNamespace(url=""), "model", lambda _: None)
+        brain.state.step = "collecting"
+        self.assertIn("still here", await brain.turn(""))
         self.assertEqual(await brain.turn(""), "")
-        self.assertEqual(brain.state.step, "confirming")
 
     async def test_spoken_dropdown_variants_match(self):
         self.assertEqual(actions.loose("website"), actions.loose("Web Site"))

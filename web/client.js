@@ -119,7 +119,15 @@ function cut(session, epoch) {
   audio.muted = true;
   for (const timer of session.cues) clearTimeout(timer);
   session.cues.clear();
-  for (const item of session.queued.values()) item.remove();
+  // Drop only the sentences that never played; a reply's bubble goes once it is empty.
+  for (const part of session.queued.values()) {
+    const bubble = part.parentElement;
+    part.remove();
+    if (bubble && !bubble.querySelector("span")) {
+      bubble.remove();
+      for (const [reply, item] of session.replies) if (item === bubble) session.replies.delete(reply);
+    }
+  }
   session.queued.clear();
   status.textContent = "Listening";
 }
@@ -175,9 +183,20 @@ async function serverMessage(session, event) {
       break;
     case "assistant_queued":
       if (message.epoch >= session.epoch) {
-        const item = append(transcript, "Agent", message.text);
-        item.dataset.pending = "";
-        session.queued.set(message.cue, item);
+        // One bubble per agent reply; each spoken sentence is a span inside it.
+        let bubble = session.replies.get(message.reply);
+        if (!bubble || !bubble.isConnected) {
+          bubble = append(transcript, "Agent", "");
+          session.replies.set(message.reply, bubble);
+        }
+        const part = document.createElement("span");
+        part.textContent = (bubble.querySelector("span") ? " " : "") + message.text;
+        part.dataset.pending = "";
+        bubble.append(part);
+        session.queued.set(message.cue, part);
+        if (transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 120) {
+          transcript.scrollTop = transcript.scrollHeight;
+        }
       }
       break;
     case "assistant": {
@@ -241,7 +260,7 @@ async function openSocket(session) {
 }
 
 async function start(mode) {
-  const session = {mode, epoch: -1, cues: new Set(), queued: new Map()};
+  const session = {mode, epoch: -1, cues: new Set(), queued: new Map(), replies: new Map()};
   current = session;
   send.disabled = true;
   audio.muted = false;
@@ -289,7 +308,9 @@ async function start(mode) {
       throw new Error("The audio connection is unavailable. Reconnect or select text mode.");
     }
     const ws = await openSocket(session);
-    if (current === session) ws.send(JSON.stringify({type: "offer", sdp: pc.localDescription.sdp}));
+    // Optional recognizer choice for comparing models, e.g. /?stt=flux or /?stt=nova-3.
+    const stt = new URLSearchParams(location.search).get("stt");
+    if (current === session) ws.send(JSON.stringify({type: "offer", sdp: pc.localDescription.sdp, stt}));
   } catch (error) {
     stop(session, error.message || "Couldn't connect to the demo.");
   }
