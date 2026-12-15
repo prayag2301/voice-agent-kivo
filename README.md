@@ -35,7 +35,7 @@ flowchart LR
     PW <--> CRM[("EspoCRM")]
 ```
 
-- **Speech.** Pipecat carries WebRTC audio. Silero detects speech locally, so barge-in doesn't wait for recognition. Deepgram streams recognition and synthesis, and recognition is primed with the form's vocabulary (Source and Status choices, "Account Name"). With no Deepgram key, it falls back to local Moonshine and Piper.
+- **Speech.** Pipecat carries WebRTC audio. Silero detects speech locally, so barge-in doesn't wait for recognition. Deepgram streams recognition and synthesis, and recognition is primed with the form's vocabulary (Source and Status choices, "Account Name"). Common words such as "lead" are left out, since boosting them made "leave" sound like "lead". With no Deepgram key, it falls back to local Moonshine and Piper.
 - **Turn-taking.** Two recognizers are available. Nova-3 (the default) ends a turn after 0.5 s of silence. Flux decides from the words and tone whether you've finished, so a pause mid-sentence doesn't cut you off. Choose with `DEEPGRAM_STT_MODEL=flux`, or per session by opening the page as `/?stt=flux` or `/?stt=nova-3`.
 - **Reasoning.** Claude picks from six browser tools: `open_new_lead`, `set_field`, `read_form`, `request_confirmation`, `save` and `cancel`. Voice and text share the same brain and the same draft.
 - **Acting.** Playwright drives Chromium in its own context per session. Every write is read back from the DOM before it counts. For dropdowns, the live options are read from the widget at runtime.

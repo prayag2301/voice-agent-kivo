@@ -52,7 +52,7 @@ VAD_STOP_SECONDS = 0.5
 STT_GRACE_SECONDS = 3.0
 MODEL_LOAD = asyncio.Lock()
 # Words recognition should expect: the lead form's own vocabulary and dropdown choices.
-KEYTERMS = ["lead", "Account Name", "Existing Customer", "Public Relations", "Web Site",
+KEYTERMS = ["Account Name", "Existing Customer", "Public Relations", "Web Site",
             "Campaign", "Partner", "In Process", "Recycled", "Assigned"]
 STT_MODELS = {"nova-3", "flux"}
 
